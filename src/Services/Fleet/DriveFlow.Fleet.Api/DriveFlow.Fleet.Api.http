@@ -1,0 +1,6 @@
+@DriveFlow.Fleet.Api_HostAddress = http://localhost:0
+
+GET {{DriveFlow.Fleet.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

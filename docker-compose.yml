@@ -1,0 +1,160 @@
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "3000:80"
+    depends_on:
+      gateway:
+        condition: service_started
+
+  gateway:
+    build:
+      context: .
+      dockerfile: src/Gateway/DriveFlow.Gateway/Dockerfile
+    ports:
+      - "8080:8080"
+    depends_on:
+      identity-api:
+        condition: service_started
+      fleet-api:
+        condition: service_started
+      booking-api:
+        condition: service_started
+
+  identity-api:
+    build:
+      context: .
+      dockerfile: src/Services/Identity/DriveFlow.Identity.Api/Dockerfile
+    ports:
+      - "5003:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Docker
+      ConnectionStrings__Database: Host=identity-db;Port=5432;Database=driveflow_identity;Username=postgres;Password=postgres
+      Jwt__Issuer: DriveFlow.Identity
+      Jwt__Audience: DriveFlow.Api
+      Jwt__Secret: driveflow-local-development-secret-change-before-production
+      Jwt__ExpirationMinutes: 120
+      SeedAdmin__Email: admin@driveflow.local
+      SeedAdmin__FullName: DriveFlow Admin
+      SeedAdmin__Password: Admin123!
+      AdminRegistration__SetupKey: driveflow-admin-setup-2026
+    depends_on:
+      identity-db:
+        condition: service_healthy
+
+  fleet-api:
+    build:
+      context: .
+      dockerfile: src/Services/Fleet/DriveFlow.Fleet.Api/Dockerfile
+    ports:
+      - "5001:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Docker
+      ConnectionStrings__Database: Host=fleet-db;Port=5432;Database=driveflow_fleet;Username=postgres;Password=postgres
+      ConnectionStrings__Redis: redis:6379
+      Jwt__Issuer: DriveFlow.Identity
+      Jwt__Audience: DriveFlow.Api
+      Jwt__Secret: driveflow-local-development-secret-change-before-production
+      RabbitMq__Host: rabbitmq
+      RabbitMq__VirtualHost: /
+      RabbitMq__Username: guest
+      RabbitMq__Password: guest
+    depends_on:
+      fleet-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  booking-api:
+    build:
+      context: .
+      dockerfile: src/Services/Booking/DriveFlow.Booking.Api/Dockerfile
+    ports:
+      - "5002:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Docker
+      ConnectionStrings__Database: Host=booking-db;Port=5432;Database=driveflow_booking;Username=postgres;Password=postgres
+      FleetService__BaseUrl: http://fleet-api:8080
+      Jwt__Issuer: DriveFlow.Identity
+      Jwt__Audience: DriveFlow.Api
+      Jwt__Secret: driveflow-local-development-secret-change-before-production
+      RabbitMq__Host: rabbitmq
+      RabbitMq__VirtualHost: /
+      RabbitMq__Username: guest
+      RabbitMq__Password: guest
+    depends_on:
+      booking-db:
+        condition: service_healthy
+      fleet-api:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+
+  fleet-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: driveflow_fleet
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - fleet-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d driveflow_fleet"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  booking-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: driveflow_booking
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - booking-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d driveflow_booking"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  identity-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: driveflow_identity
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - identity-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d driveflow_identity"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    ports:
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  fleet-db-data:
+  booking-db-data:
+  identity-db-data:

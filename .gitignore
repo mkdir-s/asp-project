@@ -1,0 +1,12 @@
+bin/
+obj/
+.dotnet_home/
+node_modules/
+dist/
+*.tsbuildinfo
+.vs/
+.idea/
+*.user
+*.suo
+docs/tmp/
+**/TestResults/

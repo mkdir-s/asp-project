@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/*.tsbuildinfo
+.dotnet_home/
+.git/
+.vs/
+.idea/
+*.user
+*.suo
+README.local.md

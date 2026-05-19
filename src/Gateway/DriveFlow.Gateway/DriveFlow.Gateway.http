@@ -1,0 +1,6 @@
+@DriveFlow.Gateway_HostAddress = http://localhost:0
+
+GET {{DriveFlow.Gateway_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
